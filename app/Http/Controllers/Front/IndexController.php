@@ -46,7 +46,11 @@ class IndexController extends Controller
     	$metakeywords ="women jackets, women cardigans, women sweaters, women capes, women ponchos, ladies kurtis, woolen kurtis, women winter clothing, women clothing online, knitted tops";
     	$metadescription="Discover wide range of women cardigans, coats, jackets, knitted tops, kurtis, sweaters & ponchos. Rage is one of the leading brand for women's in India offer online shopping for ladies cardigans, long coats, woolen kurtis, western dresses, designer tops, capes, tunics, stoles & stylish ponchos. Show online now!";
         $showPoup = $this->checkVistor();
-		$banners = BannerImage::where('type','home')->where('status','1')->orderby('sort','asc')->get();
+		$today = date('Y-m-d');
+		$banners = BannerImage::where('type','home')->where('status','1')
+			->where(function($q) use ($today){ $q->whereNull('start_date')->orWhere('start_date','<=',$today); })
+			->where(function($q) use ($today){ $q->whereNull('end_date')->orWhere('end_date','>=',$today); })
+			->orderby('sort','desc')->get();
 		//$new_arrival_products = Product::with(['attributes','productimages','category'])->where(['status'=>1,'new_arrival'=>'yes'])->orderby('id','DESC')->skip(0)->take(10)->get();
 		$best_seller_products = Product::with(['attributes','productimages','category'])
 			->withExists(['wishlist as is_wishlisted' => function ($q) {

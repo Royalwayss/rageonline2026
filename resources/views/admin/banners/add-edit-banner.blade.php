@@ -16,6 +16,9 @@
                 <a href="{{ action('App\Http\Controllers\Admin\BannerController@bannerImages') }}">Banner Images</a>
             </li>
         </ul>
+        @if(Session::has('flash_message_error'))
+            <div role="alert" class="alert alert-danger alert-dismissible fade in"> <button aria-label="Close" data-dismiss="alert" style="text-indent: 0;" class="close" type="button"><span aria-hidden="true"></span></button> <strong>Error!</strong> {!! session('flash_message_error') !!} </div>
+        @endif
         <div class="row">
             <div class="col-md-12 ">
                 <div class="portlet blue-hoki box ">
@@ -138,7 +141,22 @@
                                 <div class="form-group">
                                     <label class="col-md-3 control-label">Sort :</label>
                                     <div class="col-md-4">
-                                        <input type="number" min="1" step="1" placeholder="Enter Sort number" name="sort"  style="color:gray" class="form-control" value="@if(!empty($bannerdata['sort'])){{$bannerdata['sort']}}@endif" required />
+                                        <input type="number" min="1" step="1" placeholder="Enter Sort number" name="sort"  style="color:gray" class="form-control" value="@if(!empty($bannerdata['sort'])){{$bannerdata['sort']}}@else{{ $defaultSort ?? 1 }}@endif" required />
+                                        <span class="help-block">Note: A larger sort number comes first.</span>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">Show From :</label>
+                                    <div class="col-md-4">
+                                        <input type="date" name="start_date" id="start_date" class="form-control" style="color:gray" value="@if(!empty($bannerdata['start_date'])){{ date('Y-m-d', strtotime($bannerdata['start_date'])) }}@endif" />
+                                        <span class="help-block">Leave blank to show the banner immediately.</span>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">Hide After :</label>
+                                    <div class="col-md-4">
+                                        <input type="date" name="end_date" id="end_date" class="form-control" style="color:gray" value="@if(!empty($bannerdata['end_date'])){{ date('Y-m-d', strtotime($bannerdata['end_date'])) }}@endif" />
+                                        <span class="help-block">Leave blank to keep showing it with no end date.</span>
                                     </div>
                                 </div>
                                 <div class="form-group">
@@ -158,4 +176,14 @@
         </div>
     </div>
 </div>
+<script>
+document.getElementById('addEditBannerImage').addEventListener('submit', function (e) {
+    var s = document.getElementById('start_date').value;
+    var en = document.getElementById('end_date').value;
+    if (s && en && en < s) {
+        e.preventDefault();
+        alert('End date cannot be before the start date.');
+    }
+});
+</script>
 @endsection

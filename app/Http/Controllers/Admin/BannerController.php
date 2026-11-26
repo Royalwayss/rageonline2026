@@ -29,7 +29,7 @@ class BannerController extends Controller
             $iTotalRecords = $querys->where($conditions)->count();
             $querys =  $querys->where($conditions)
                 ->skip($iDisplayStart)->take($iDisplayLength)
-                ->OrderBy('id','DESC')
+                ->OrderBy('status','DESC')->OrderBy('sort','DESC')->OrderBy('id','DESC')
                 ->get();
             $sEcho = intval($_REQUEST['draw']);
             $records = array();
@@ -50,11 +50,24 @@ class BannerController extends Controller
                 $actionValues='<a title="Edit Banner Image" class="btn btn-sm green margin-top-10" href="'.url('admin/add-edit-banner-image/'.$image['id']).'"> <i class="fa fa-edit"></i></a> 
                     <a  title="Delete Banner Image"  class="btn btn-sm red margin-top-10 delete"  onclick="return ConfirmDelete()" href="'.url('admin/delete-banner-image/'.$image['id']).'"> <i class="fa fa-times"></i>
                     </a>';
+                $now = date('Y-m-d');
+                if(!empty($image['start_date']) && $image['start_date'] > $now){
+                    $scheduleLabel = '<span class="label label-warning">Scheduled</span>';
+                }elseif(!empty($image['end_date']) && $image['end_date'] < $now){
+                    $scheduleLabel = '<span class="label label-default">Expired</span>';
+                }else{
+                    $scheduleLabel = '<span class="label label-success">Live</span>';
+                }
+                $scheduleText = $scheduleLabel.'<br>'
+                    .'<small>From: '.(!empty($image['start_date']) ? date('d M Y', strtotime($image['start_date'])) : 'Always').'</small><br>'
+                    .'<small>To: '.(!empty($image['end_date']) ? date('d M Y', strtotime($image['end_date'])) : 'No end date').'</small>';
                 $num = ++$i;
                 $records["data"][] = array(     
                 $num,
                 '<img style="width:250px;" src="'.url('images/banners/'.$image['image']).'"/>',
-                $image['type'],
+               
+				$image['sort'],
+                $scheduleText,
                 '<div  id="'.$image['id'].'" rel="banner_images" class="bootstrap-switch  bootstrap-switch-'.$checked.'  bootstrap-switch-wrapper bootstrap-switch-animate toogle_switch">
                 <div class="bootstrap-switch-container" ><span class="bootstrap-switch-handle-on bootstrap-switch-primary">&nbsp;Active&nbsp;&nbsp;</span><label class="bootstrap-switch-label">&nbsp;</label><span class="bootstrap-switch-handle-off bootstrap-switch-default">&nbsp;Inactive&nbsp;</span></div></div>',  
                 $actionValues
@@ -88,6 +101,15 @@ class BannerController extends Controller
             $banner->link= $data['link'];
             $banner->sort= $data['sort'];
             $banner->status = 1;
+
+            // show / hide schedule (blank = no limit)
+            $startDate = !empty($data['start_date']) ? date('Y-m-d', strtotime($data['start_date'])) : null;
+            $endDate   = !empty($data['end_date'])   ? date('Y-m-d', strtotime($data['end_date'])) : null;
+            if($startDate && $endDate && $endDate < $startDate){
+                return redirect()->back()->withInput()->with('flash_message_error','End date cannot be before the start date.');
+            }
+            $banner->start_date = $startDate;
+            $banner->end_date   = $endDate;
 			if ($request->hasFile('image')) {
 				if ($request->file('image')->isValid()) {
 					$file = $request->file('image');
@@ -125,7 +147,9 @@ class BannerController extends Controller
             $banner->save();
             return redirect()->action('App\Http\Controllers\Admin\BannerController@bannerImages')->with('flash_message_success',$message);
         }
-        return view('admin.banners.add-edit-banner')->with(compact('title','bannerdata'));
+        // default sort for a new banner: highest sort + 1 (larger number shows first)
+        $defaultSort = ((int) BannerImage::max('sort')) + 1;
+        return view('admin.banners.add-edit-banner')->with(compact('title','bannerdata','defaultSort'));
 
     }
 

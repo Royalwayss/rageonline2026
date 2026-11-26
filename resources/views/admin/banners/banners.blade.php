@@ -50,8 +50,12 @@
                                         <th width="25%">
                                            Image
                                         </th>
-                                        <th >
-                                           Type
+										<th width="25%">
+                                           Sort
+                                        </th>
+                                       
+                                        <th>
+                                            Schedule
                                         </th>
                                         <th>
                                             Status
@@ -62,6 +66,8 @@
                                     </tr>
                                     <tr role="row" class="filter">
                                         <td></td>
+                                        <td> </td>
+                                        
                                         <td> </td>
                                         <td> </td>
                                         <td> </td>
@@ -93,8 +99,3 @@ function ConfirmDelete() {
 }
 </script>
 @stop
-
-
-
-
-
