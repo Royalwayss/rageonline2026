@@ -81,6 +81,16 @@
 
 /* chart container */
 .report-box canvas { margin-top: 4px; }
+
+/* ---------- spacing / equal height fixes ---------- */
+.report-box .dashboard-analytics { display: flex; flex-direction: column; height: calc(100% - 28px); }
+.report-box .dashboard-analytics > [id$="-report"] { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; }
+.report-box .dashboard-analytics > .row { flex: 0 0 auto; }
+.report-box .filter-form { margin-bottom: 4px !important; }
+#analytics-report { height: 100%; }
+#analytics-report > .row { height: 100%; grid-auto-rows: 1fr; }
+.portlet-body .dashboard-stat2:not(.analytics-box) .progress-info { padding: 8px 0 6px !important; margin-top: 6px; border-top: 1px solid #eef1f6; }
+.portlet-body .dashboard-stat2:not(.analytics-box) .display { padding-bottom: 4px; }
 </style>
 <?php
 	$months = months();
@@ -501,8 +511,8 @@
    			plugins: {
    				legend: { display: false },
    				title: {
-   					display: true,
-   				/*	text: report_data.title, */
+   					display: false,
+   				/* text: report_data.title, */
    					font: { size: 16 }
    				}
    			},
@@ -535,8 +545,8 @@
    			plugins: {
    				legend: { display: false },
    				title: {
-   					display: true,
-   					/*text: report_data.title, */
+   					display: false,
+   					/* text: report_data.title, */
    					font: { size: 16 }
    				}
    			},
@@ -570,8 +580,8 @@
    			plugins: {
    				legend: { display: false },
    				title: {
-   					display: true,
-   					/*text: report_data.title, */
+   					display: false,
+   					/* text: report_data.title, */
    					font: { size: 16 }
    				}
    			},
