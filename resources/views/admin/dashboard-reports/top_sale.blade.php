@@ -3,7 +3,7 @@
 								  
 								   <thead>
 										
-										<th style="width:80%" colspan="2">Top Sale Products</th>
+										<th style="width:80%" colspan="2">Products</th>
 										<th style="width:20%">Units Sold</th>
 								   </thead>
 								   <tbody>

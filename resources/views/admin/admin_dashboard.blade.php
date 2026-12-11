@@ -34,6 +34,53 @@
 
 /* ---------- charts ---------- */
 .report-box canvas { max-width: 100%; }
+
+/* ---------- UI polish ---------- */
+.page-content .portlet.box { border: 0 !important; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(30, 42, 74, .08); }
+.page-content .portlet.box > .portlet-title { border-radius: 0; padding: 0 18px; }
+.page-content .portlet.box > .portlet-title > .caption { font-size: 16px; font-weight: 600; letter-spacing: .2px; }
+.page-content .portlet.box > .portlet-body { padding: 18px !important; background: #f1f4f9 !important; }
+
+/* card heading */
+.report-box { position: relative; transition: box-shadow .2s; }
+.report-box:hover { box-shadow: 0 6px 18px rgba(30, 42, 74, .12); }
+.report-head { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; font-weight: 700; color: #1e2a4a; text-transform: uppercase; letter-spacing: .6px; }
+.report-head:before { content: ""; width: 4px; height: 16px; border-radius: 2px; background: var(--accent, #3b6fb6); }
+.report-box.c-blue   { --accent: #3b6fb6; }
+.report-box.c-orange { --accent: #f28e2b; }
+.report-box.c-red    { --accent: #e15759; }
+.report-box.c-teal   { --accent: #76b7b2; }
+.report-box.c-purple { --accent: #8e6bbf; }
+.report-box.c-green  { --accent: #3aa76d; }
+
+/* filter bar */
+.report-box .filter-form { padding: 8px !important; background: #f4f7fb; border: 1px solid #e8edf5; border-radius: 8px; }
+.report-box .filter-form select, .report-box .filter-form input[type="date"] { height: 30px; background: #fff; }
+.report-box .filter-form input[type="submit"] { height: 30px; background: var(--accent, #3b6fb6); }
+.report-box .filter-form input[type="submit"]:hover { filter: brightness(.9); background: var(--accent, #3b6fb6); }
+
+/* analytics number tiles: coloured left accent */
+#analytics-report .analytics-box { background: #fff; border-left: 4px solid #3b6fb6 !important; transition: transform .15s, box-shadow .15s; }
+#analytics-report .analytics-box:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(30, 42, 74, .10) !important; }
+#analytics-report > .row > *:nth-child(2) .analytics-box, #analytics-report .analytics-box:nth-of-type(2) { border-left-color: #3aa76d !important; }
+#analytics-report > .row > *:nth-child(3) .analytics-box, #analytics-report .analytics-box:nth-of-type(3) { border-left-color: #f28e2b !important; }
+#analytics-report > .row > *:nth-child(4) .analytics-box, #analytics-report .analytics-box:nth-of-type(4) { border-left-color: #8e6bbf !important; }
+#analytics-report > .row > *:nth-child(5) .analytics-box, #analytics-report .analytics-box:nth-of-type(5) { border-left-color: #e15759 !important; }
+#analytics-report > .row > *:nth-child(6) .analytics-box, #analytics-report .analytics-box:nth-of-type(6) { border-left-color: #76b7b2 !important; }
+
+/* module count tiles */
+.portlet-body .dashboard-stat2:not(.analytics-box) { background: #fff; padding: 16px 18px 12px !important; margin-bottom: 16px !important; border-left: 4px solid #8e6bbf; }
+.portlet-body .dashboard-stat2:not(.analytics-box) .display .number h3 { font-size: 30px; font-weight: 600; }
+.portlet-body .dashboard-stat2:not(.analytics-box) .display .number small { font-size: 12px; font-weight: 600; letter-spacing: .6px; }
+.portlet-body .dashboard-stat2:not(.analytics-box) .progress-info .status-title a { font-size: 11px; font-weight: 700; letter-spacing: .5px; text-decoration: none; }
+.portlet-body .dashboard-stat2:not(.analytics-box) .progress-info .status-title a:after { content: " \2192"; }
+
+/* top sale lists: tidy rows */
+.report-box .top-sale-row, .report-box table { width: 100%; }
+.report-box table tr + tr td { border-top: 1px solid #eef1f6; }
+
+/* chart container */
+.report-box canvas { margin-top: 4px; }
 </style>
 <?php
 	$months = months();
@@ -117,8 +164,9 @@
                <div class="portlet-body" style="background:#e9ecf3">
                   <div class="row margin-top-12" id="dashboard-analytics">
                      <div class="col-lg-6">
-                        <div class="report-box">
+                        <div class="report-box c-blue">
                            <?php $section = 'analytics'; ;?>
+                           <div class="report-head">Sales Overview</div>
                            <div class="dashboard-analytics {{ $section }} loading-icon-padding ">
                               <div class="row">
                                  <form action="javascript:;" id="{{ $section }}-form" data-form="{{ $section }}" class="filter-form">
@@ -141,8 +189,9 @@
                         </div>
                      </div>
                      <div class="col-lg-6">
-                        <div class="report-box">
+                        <div class="report-box c-orange">
                            <?php $section = 'day_wise_sale'; ;?>
+                           <div class="report-head">Day Wise Sales</div>
                            <div class="dashboard-analytics {{ $section }} loading-icon-padding ">
                               <div class="row">
                                  <form action="javascript:;" id="{{ $section }}-form" data-form="{{ $section }}" class="filter-form">
@@ -193,8 +242,9 @@
                         </div>
                      </div>
                      <div class="col-lg-6">
-                        <div class="report-box">
+                        <div class="report-box c-red">
                            <?php $section = 'month_wise_sale'; ;?>
+                           <div class="report-head">Month Wise Sales</div>
                            <div class="dashboard-analytics {{ $section }} loading-icon-padding ">
                               <div class="row">
                                  <form action="javascript:;" id="{{ $section }}-form" data-form="{{ $section }}" class="filter-form">
@@ -235,11 +285,12 @@
                         </div>
                      </div>
                      <div class="col-lg-6">
-                        <div class="report-box">
+                        <div class="report-box c-teal">
                            <?php 
                               $section = 'year_wise_sale';
                               
                               ?>
+                           <div class="report-head">Year Wise Sales</div>
                            <div class="dashboard-analytics {{ $section }} loading-icon-padding ">
                               <div class="row">
                                  <form action="javascript:;" id="{{ $section }}-form" data-form="{{ $section }}" class="filter-form">
@@ -272,8 +323,9 @@
                         </div>
                      </div>
                      <div class="col-lg-6">
-                        <div class="report-box">
+                        <div class="report-box c-purple">
                            <?php $section = 'top_sale'; ;?>
+                           <div class="report-head">Top Sale Products</div>
                            <div class="dashboard-analytics {{ $section }} loading-icon-padding ">
                               <div class="row">
                                  <form action="javascript:;" id="{{ $section }}-form" data-form="{{ $section }}" class="filter-form">
@@ -296,8 +348,9 @@
                         </div>
                      </div>
                      <div class="col-lg-6">
-                        <div class="report-box">
+                        <div class="report-box c-green">
                            <?php $section = 'top_sale_category_wise'; ;?>
+                           <div class="report-head">Top Sale Categories</div>
                            <div class="dashboard-analytics {{ $section }} loading-icon-padding ">
                               <div class="row">
                                  <form action="javascript:;" id="{{ $section }}-form" data-form="{{ $section }}" class="filter-form">
@@ -449,7 +502,7 @@
    				legend: { display: false },
    				title: {
    					display: true,
-   					text: report_data.title,
+   				/*	text: report_data.title, */
    					font: { size: 16 }
    				}
    			},
@@ -483,7 +536,7 @@
    				legend: { display: false },
    				title: {
    					display: true,
-   					text: report_data.title,
+   					/*text: report_data.title, */
    					font: { size: 16 }
    				}
    			},
@@ -518,7 +571,7 @@
    				legend: { display: false },
    				title: {
    					display: true,
-   					text: report_data.title,
+   					/*text: report_data.title, */
    					font: { size: 16 }
    				}
    			},
@@ -540,8 +593,7 @@
    
    const maxDate = `${year}-${month}-${day}`; // Format: YYYY-MM-DD
    
-   $('#from_date').attr('max', maxDate);
-   $('#to_date').attr('max', maxDate);
+   $('input[type="date"]').attr('max', maxDate);
    
 </script>
 @endsection

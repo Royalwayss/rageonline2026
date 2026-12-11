@@ -8,7 +8,7 @@
 	<div class="dashboard-stat2 analytics-box">
 		<div class="display">
 			<div class="number">
-				<h3 class="font-purple-soft">{{ number_format($section_data['total_sales'],2) }}</h3>
+				<h3 class="font-purple-soft">{{ number_format($section_data['total_sales']) }}</h3>
 				<small>Sales</small>
 			</div>
 		</div>
@@ -24,7 +24,7 @@
 	<div class="dashboard-stat2 analytics-box">
 		<div class="display">
 			<div class="number">
-				<h3 class="font-purple-soft">{{ number_format($section_data['prepaid']['total_sales'],2) }}</h3>
+				<h3 class="font-purple-soft">{{ number_format($section_data['prepaid']['total_sales']) }}</h3>
 				<small>PREPAID SALES</small>
 				<small style="display:block;text-transform:none;">{{ $section_data['prepaid']['total_orders'] }} orders | {{ $section_data['prepaid']['total_items'] }} items</small>
 			</div>
@@ -33,7 +33,7 @@
 	<div class="dashboard-stat2 analytics-box">
 		<div class="display">
 			<div class="number">
-				<h3 class="font-purple-soft">{{ number_format($section_data['cod']['total_sales'],2) }}</h3>
+				<h3 class="font-purple-soft">{{ number_format($section_data['cod']['total_sales']) }}</h3>
 				<small>COD SALES</small>
 				<small style="display:block;text-transform:none;">{{ $section_data['cod']['total_orders'] }} orders | {{ $section_data['cod']['total_items'] }} items</small>
 			</div>
