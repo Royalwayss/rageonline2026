@@ -110,6 +110,46 @@
 </main>
 
 <?php
+    // GA4 purchase event data
+    $ga_items = [];
+    foreach ($orderdetails['order_products'] as $orderpro) {
+        $ga_items[] = [
+            'item_id'       => $orderpro['product_code'],
+            'item_name'     => $orderpro['product_name'],
+            'item_brand'    => 'Rageonline',
+            'item_category' => $orderpro['category_name'],
+            'item_variant'  => $orderpro['product_size'],
+            'price'         => (float) $orderpro['product_price'],
+            'quantity'      => (int) $orderpro['product_qty'],
+        ];
+    }
+    $ga_purchase = [
+        'transaction_id' => (string) $user_order_id,
+        'affiliation'    => 'Rageonline.co.in',
+        'value'          => (float) (!empty($orderdetails['grand_total']) ? $orderdetails['grand_total'] : $total_amount),
+        'shipping'       => (float) ($orderdetails['shipping_charges'] ?? 0),
+        'currency'       => 'INR',
+        'items'          => $ga_items,
+    ];
+    if (!empty($orderdetails['coupon_code'])) {
+        $ga_purchase['coupon'] = $orderdetails['coupon_code'];
+    }
+?>
+<!-- GA4 Purchase Event -->
+<script>
+    (function () {
+        if (typeof gtag !== 'function') { return; }
+        var purchase = @json($ga_purchase);
+        var key = 'ga_purchase_' + purchase.transaction_id;
+        try {
+            if (sessionStorage.getItem(key)) { return; } // do not fire twice on refresh
+            sessionStorage.setItem(key, '1');
+        } catch (e) {}
+        gtag('event', 'purchase', purchase);
+    })();
+</script>
+
+<?php
 Session::forget('orderid');
 Session::forget('giftSession');
 ?>
