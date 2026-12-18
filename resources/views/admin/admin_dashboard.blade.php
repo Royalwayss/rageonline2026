@@ -91,6 +91,62 @@
 #analytics-report > .row { height: 100%; grid-auto-rows: 1fr; }
 .portlet-body .dashboard-stat2:not(.analytics-box) .progress-info { padding: 8px 0 6px !important; margin-top: 6px; border-top: 1px solid #eef1f6; }
 .portlet-body .dashboard-stat2:not(.analytics-box) .display { padding-bottom: 4px; }
+.dash-headrow { display:flex; align-items:flex-end; gap:30px; flex-wrap:wrap; }
+.dash-tabs { display:flex; gap:6px; margin:0 0 0 auto; border-bottom:2px solid #dfe5ee; flex:1; }
+.dash-tabs a { padding:10px 20px; font-weight:600; color:#5b6b86; text-decoration:none; border-radius:8px 8px 0 0; cursor:pointer; margin-bottom:-2px; border-bottom:2px solid transparent; }
+.dash-tabs a { color:#5b6b86; }
+.dash-tabs a.active { color:#2a4a9e; border-bottom-color:#2a4a9e; background:#fff; box-shadow:0 -1px 6px rgba(30,42,74,.06); }
+.dash-pane { display:none; } .dash-pane.active { display:block; margin:16px 15px 0 15px; }
+.dash-pane .col-md-12 { padding-left:0; padding-right:0; }
+.dash-headrow { margin-bottom:0 !important; padding-bottom:0 !important; }
+.dash-tabs a { border-radius:10px 10px 0 0; }
+.ins-filter { margin:0 0 16px; padding:12px 14px; background:#fff; border-radius:10px; box-shadow:0 1px 4px rgba(30,42,74,.07); display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.ins-filter .btn-preset { border:1px solid #d1d5db; background:#fff; border-radius:16px; padding:4px 12px; font-size:12px; cursor:pointer; }
+.ins-filter .btn-preset.active { background:#1e2a4a; color:#fff; border-color:#1e2a4a; }
+.ins-filter input[type=date] { border:1px solid #d1d5db; border-radius:6px; padding:4px 8px; }
+#insights-body { padding:0; width:100%; }
+.ins-card { background:#fff; border-radius:12px; padding:16px 18px; margin-bottom:16px; box-shadow:0 1px 4px rgba(30,42,74,.07); border-top:3px solid #3b82f6; }
+.ic-blue{border-top-color:#3b82f6}.ic-orange{border-top-color:#f59e0b}.ic-orange2{border-top-color:#f97316}.ic-pink{border-top-color:#ec4899}.ic-green{border-top-color:#16a34a}
+.ic-head { display:flex; align-items:flex-start; gap:12px; margin-bottom:14px; }
+.ic-icon { width:38px; height:38px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:15px; flex:0 0 38px; }
+.bg-blue{background:#e0ebff;color:#2f5fb3}.bg-yellow{background:#fef3c7;color:#d97706}.bg-orange{background:#ffe8d6;color:#ea580c}.bg-pink{background:#fce7f3;color:#db2777}.bg-green{background:#dcfce7;color:#16a34a}
+.ic-title { flex:1; font-size:16px; color:#1e2a4a; } .ic-title b { font-size:16px; }
+.ic-chip { display:inline-block; background:#e0ebff; color:#2f5fb3; font-size:11px; font-weight:600; padding:1px 8px; border-radius:10px; margin-left:6px; }
+.ic-sub { font-size:12px; color:#6b7a99; margin-top:2px; }
+.ic-link { background:#e8f0ff; color:#2f5fb3; font-weight:600; font-size:12px; padding:5px 12px; border-radius:16px; text-decoration:none; white-space:nowrap; }
+.ins-ship { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:16px; }
+.ins-grid3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.ins-grid2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:12px; }
+.ins-tile { background:#f7f9fc; border:1px solid #e3e8f0; border-left:3px solid #94a3b8; border-radius:8px; padding:10px 14px; }
+.ins-tile small { display:block; color:#4b5a78; font-size:12px; font-weight:600; } .ins-tile h3 { margin:6px 0 0; font-size:22px; font-weight:700; color:#1e2a4a; white-space:nowrap; }
+.t-purple{border-left-color:#7c3aed}.t-red{border-left-color:#ef4444}.t-red h3{color:#dc2626}.t-blue{border-left-color:#3b82f6}.t-teal{border-left-color:#14b8a6}.t-green{border-left-color:#16a34a}.t-orange{border-left-color:#f97316}
+.ins-status { background:#f7f9fc; border:1px solid #e3e8f0; border-radius:8px; padding:12px 16px; }
+.ins-status-title { font-size:11px; font-weight:700; letter-spacing:.8px; color:#4b5a78; margin-bottom:6px; }
+.ins-bar-row { display:flex; align-items:center; gap:10px; margin:9px 0; font-size:12px; }
+.pill { width:110px; flex:0 0 110px; border-radius:12px; padding:2px 8px; font-weight:600; font-size:11px; white-space:nowrap; } .pill i { display:inline-block; width:6px; height:6px; border-radius:50%; margin-right:5px; background:currentColor; }
+.pill-green{background:#dcfce7;color:#15803d}.pill-blue{background:#e0ebff;color:#2563eb}.pill-purple{background:#ede9fe;color:#7c3aed}.pill-red{background:#fee2e2;color:#dc2626}
+.ins-bar-track { flex:1; display:block; background:#eef1f6; border-radius:4px; height:6px; overflow:hidden; } .ins-bar-fill { display:block; height:100%; border-radius:4px; }
+.f-green{background:#16a34a}.f-blue{background:#3b82f6}.f-purple{background:#7c3aed}.f-red{background:#ef4444}.f-pink{background:#ec4899}
+.ins-bar-val { width:62px; text-align:right; font-weight:700; color:#1e2a4a; } .ins-bar-val em { font-style:normal; font-weight:400; color:#94a3b8; font-size:11px; }
+.ins-table { margin-bottom:0; font-size:13px; } .ins-table th { color:#5b6b86; font-weight:700; font-size:11px; letter-spacing:.8px; border-top:0 !important; } .ins-table td { vertical-align:middle !important; }
+.avatar { display:inline-flex; width:38px; height:38px; border-radius:50%; color:#fff; font-weight:700; font-size:13px; align-items:center; justify-content:center; vertical-align:middle; margin-right:10px; background:#5b5bd6; }
+.av-1{background:#3b82f6}.av-2{background:#7c3aed}.av-3{background:#0ea5a4}.av-4{background:#ea580c}
+.cust-info { display:inline-block; vertical-align:middle; line-height:1.35; } .cust-info small { color:#6b7a99; }
+.mini-track { display:block; background:#e0ebff; height:4px; border-radius:2px; margin-top:4px; margin-left:auto; width:130px; } .mini-track span { display:block; height:100%; background:#3b82f6; border-radius:2px; }
+.ins-g { display:grid; gap:16px; margin-bottom:16px; align-items:stretch; } .ins-g3 { grid-template-columns:repeat(3,minmax(0,1fr)); } .ins-g3 > .ins-card { margin-bottom:0; }
+.split-bar { display:flex; height:8px; border-radius:4px; overflow:hidden; background:#eef1f6; margin:4px 0 6px; } .sb-reg{background:#3b82f6}.sb-guest{background:#f97316}
+.split-legend { display:flex; gap:18px; font-size:12px; color:#374151; margin-bottom:10px; } .split-legend i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:4px; }
+.ins-sub { font-weight:700; color:#1e2a4a; margin:8px 0 4px; font-size:13px; }
+.plist-row { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid #f1f4f9; font-size:12px; cursor:default; }
+.plist-row .pn, .rank-row .pn { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; } .plist-row .pv { color:#6b7a99; white-space:nowrap; } .plist-row .pv b { color:#1e2a4a; }
+.rank-row { padding:7px 0; font-size:13px; border-bottom:1px solid #f1f4f9; } .rr-top { display:flex; align-items:center; gap:10px; margin-bottom:5px; } .rr-top b { color:#1e2a4a; } .rr-top em { font-style:normal; font-size:11px; color:#94a3b8; }
+.rank { width:22px; height:22px; flex:0 0 22px; border-radius:6px; background:#eef1f6; color:#4b5a78; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; } .rank.r1 { background:#f59e0b; color:#fff; }
+.pp:hover { background:#f8fafd; }
+.geo-tabs { display:flex; gap:6px; margin-bottom:8px; border-bottom:1px solid #eef1f6; padding-bottom:8px; } .geo-tabs a { padding:4px 14px; border-radius:6px; font-weight:600; font-size:13px; color:#5b6b86; cursor:pointer; } .geo-tabs a.active { background:#e0ebff; color:#2f5fb3; }
+#pp-tip { position:fixed; z-index:99999; background:#1e2a3a; color:#fff; border-radius:10px; padding:14px 16px; width:300px; box-shadow:0 8px 24px rgba(0,0,0,.3); display:none; font-size:13px; }
+#pp-tip .tt { font-weight:700; font-size:14px; margin-bottom:8px; } #pp-tip .tr { display:flex; justify-content:space-between; border-top:1px solid rgba(255,255,255,.12); padding:7px 0; } #pp-tip .tr span { color:#a8b3c7; }
+#pp-tip .ta { border-top:1px solid rgba(255,255,255,.12); padding-top:9px; } #pp-tip .ta a { color:#7fb2ff; font-weight:600; margin-right:14px; text-decoration:none; }
+@media (max-width:991px){ .ins-g3,.ins-ship { grid-template-columns:minmax(0,1fr); } }
 </style>
 <?php
 	$months = months();
@@ -155,14 +211,20 @@
 ?>
 <div class="page-content-wrapper">
    <div class="page-content">
-      <div class="page-head">
+      <div class="page-head dash-headrow">
          <div class="page-title">
             <h1>Dashboard</h1>
+         </div>
+         <div class="dash-tabs">
+            <a class="active" data-pane="pane-sales"><i class="fa fa-bar-chart"></i> Sales Analytics</a>
+            <a data-pane="pane-insights"><i class="fa fa-lightbulb-o"></i> Business Insights</a>
+            <a data-pane="pane-modules"><i class="fa fa-th-large"></i> Modules</a>
          </div>
       </div>
       @if(Session::has('flash_message_error'))
       <div role="alert" class="alert alert-danger alert-dismissible fade in"> <button aria-label="Close" data-dismiss="alert" style="text-indent: 0;" class="close" type="button"><span aria-hidden="true"></span></button> <strong>Error!</strong> {!! session('flash_message_error') !!} </div>
       @endif
+      <div class="dash-pane active" id="pane-sales">
       <div class="">
          <div class="col-md-12">
             <div class="portlet blue-hoki box">
@@ -387,12 +449,43 @@
             </div>
          </div>
       </div>
+      </div>
+      <div class="dash-pane" id="pane-insights">
+      <div class="">
+         <div class="col-md-12">
+            <div class="portlet blue-hoki box">
+               <div class="portlet-title">
+                  <div class="caption">
+                     <i class="fa fa-lightbulb-o"></i>Business Insights
+                  </div>
+               </div>
+               <div class="portlet-body" style="background:#e9ecf3">
+         <div class="ins-filter" id="ins-filter">
+            <button type="button" class="btn-preset" data-p="today">Today</button>
+            <button type="button" class="btn-preset" data-p="7">Last 7 days</button>
+            <button type="button" class="btn-preset active" data-p="30">Last 30 days</button>
+            <button type="button" class="btn-preset" data-p="month">This month</button>
+            <button type="button" class="btn-preset" data-p="lastmonth">Last month</button>
+            <button type="button" class="btn-preset" data-p="year">This year</button>
+            <button type="button" class="btn-preset" data-p="all">All time</button>
+            <span style="margin-left:auto"></span>
+            <input type="date" id="ins_from"> <input type="date" id="ins_to">
+            <button type="button" class="btn btn-sm btn-success" id="ins_apply" style="background:#10b981;border-color:#10b981">Apply</button>
+         </div>
+         <div id="insights-body" class="loading-icon-padding"><span class="loading-box-icon" role="status" aria-hidden="true"><span class="center spinner-border spinner-border-sm"></span></span></div>
+               </div>
+            </div>
+         </div>
+      </div>
+         <div style="clear:both"></div>
+      </div>
+      <div class="dash-pane" id="pane-modules">
 	  <div class="">
          <div class="col-md-12">
             <div class="portlet blue-hoki box">
                <div class="portlet-title">
                   <div class="caption">
-                     <i class="fa fa-bar-chart	"></i>Dashboard Analytics
+                     <i class="fa fa-th-large"></i>Modules
                   </div>
                </div>
                <div class="portlet-body" style="background:#e9ecf3">
@@ -423,6 +516,7 @@
 			   </div>
             </div>
          </div>
+      </div>
       </div>
      
    </div>
@@ -605,5 +699,58 @@
    
    $('input[type="date"]').attr('max', maxDate);
    
+</script>
+<script>
+$(function(){
+   var insLoaded = false;
+   function fmt(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+   function loadInsights(from,to){
+      $('#insights-body').addClass('loading-icon-padding').html('<span class="loading-box-icon" role="status" aria-hidden="true"><span class="center spinner-border spinner-border-sm"></span></span>');
+      $.get("{{ url('admin/dashboard-insights') }}",{from_date:from,to_date:to},function(html){
+         $('#insights-body').removeClass('loading-icon-padding').html(html);
+      }).fail(function(){ $('#insights-body').removeClass('loading-icon-padding').html('<p class="text-center text-danger" style="padding:30px">Could not load insights.</p>'); });
+   }
+   function preset(p){
+      var n=new Date(), f='', t=fmt(n);
+      if(p=='today'){ f=t; }
+      else if(p=='7'){ var d=new Date(n); d.setDate(d.getDate()-6); f=fmt(d); }
+      else if(p=='30'){ var d=new Date(n); d.setDate(d.getDate()-29); f=fmt(d); }
+      else if(p=='month'){ f=fmt(new Date(n.getFullYear(),n.getMonth(),1)); }
+      else if(p=='lastmonth'){ f=fmt(new Date(n.getFullYear(),n.getMonth()-1,1)); t=fmt(new Date(n.getFullYear(),n.getMonth(),0)); }
+      else if(p=='year'){ f=fmt(new Date(n.getFullYear(),0,1)); }
+      else { f=''; t=''; }
+      $('#ins_from').val(f); $('#ins_to').val(t);
+      loadInsights(f,t);
+   }
+   $('.dash-tabs a').on('click',function(){
+      $('.dash-tabs a').removeClass('active'); $(this).addClass('active');
+      $('.dash-pane').removeClass('active'); $('#'+$(this).data('pane')).addClass('active');
+      if($(this).data('pane')=='pane-insights' && !insLoaded){ insLoaded=true; preset('30'); }
+   });
+   $('#ins-filter .btn-preset').on('click',function(){
+      $('#ins-filter .btn-preset').removeClass('active'); $(this).addClass('active'); preset($(this).data('p'));
+   });
+   $(document).on('click','.geo-tabs a',function(){
+      $('.geo-tabs a').removeClass('active'); $(this).addClass('active');
+      $('.geo-list').hide(); $('#'+$(this).data('geo')).show();
+   });
+   var ppTimer, $tip = $('<div id="pp-tip"></div>').appendTo('body');
+   function esc(t){ return $('<div>').text(t).html(); }
+   function hideTip(){ ppTimer = setTimeout(function(){ $tip.hide(); },150); }
+   $tip.on('mouseenter',function(){ clearTimeout(ppTimer); }).on('mouseleave',hideTip);
+   $(document).on('mouseenter','.pp',function(){
+      clearTimeout(ppTimer); var $e=$(this), r=this.getBoundingClientRect();
+      $tip.html('<div class="tt">'+esc($e.data('name'))+'</div>'
+         +'<div class="tr"><span>Product code</span><b>'+esc($e.data('code'))+'</b></div>'
+         +'<div class="tr"><span>'+esc($e.data('label'))+'</span><b>'+esc($e.data('val'))+'</b></div>'
+         +'<div class="ta"><a href="'+$e.data('view')+'" target="_blank">View product &#8599;</a><a href="'+$e.data('edit')+'" target="_blank">Edit product &#8599;</a></div>').show();
+      var top = r.top - $tip.outerHeight() - 6; if(top < 8){ top = r.bottom + 6; }
+      var left = Math.min(r.left + 20, $(window).width() - 320);
+      $tip.css({top:top,left:Math.max(8,left)});
+   }).on('mouseleave','.pp',hideTip);
+   $('#ins_apply').on('click',function(){
+      $('#ins-filter .btn-preset').removeClass('active'); loadInsights($('#ins_from').val(),$('#ins_to').val());
+   });
+});
 </script>
 @endsection

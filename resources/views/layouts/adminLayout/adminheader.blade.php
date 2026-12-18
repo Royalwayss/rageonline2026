@@ -4,6 +4,10 @@
 }
 .logo-default{max-width: 175px; max-height: 50px; width: 100%; margin-top: 1px !important; min-height: 75px;}
 .logo-default img{max-width: 100%; max-height: 100%; display: inline-block; float: none;}
+@media (min-width: 992px){
+	.page-header.navbar{display:none !important;}
+	.page-header-fixed .page-container{margin-top:0 !important; padding-top:15px;}
+}
 </style>
 <div class="page-header navbar navbar-fixed-top">
 	<div class="page-header-inner">

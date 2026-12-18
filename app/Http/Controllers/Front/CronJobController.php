@@ -414,4 +414,183 @@ class CronJobController extends Controller
         return response()->json($result);
     }
 
+    /*
+     * Cron: update order_shipping_history from Delhivery tracking.
+     * URL: /cron/update-shipping-history?token=YOUR_CRON_TOKEN   (run every 30-60 minutes)
+     *
+     * Orders with a waybill that are not delivered / cancelled yet are tracked (50 waybills per Delhivery call).
+     * Each new status (AWB Registered, Picked Up, In Transit, Out for Delivery, Delivered, RTO ...) is saved with the
+     * courier's own date/time. Statuses already saved are never changed. The latest EDD is kept on all rows of the order.
+     * When Delhivery reports Delivered, the order status is set to Delivered and an order history entry is added.
+     * Optional .env: CRON_TOKEN, SHIP_TRACK_LIMIT (default 200 orders per run), SHIP_TRACK_DAYS (default 90)
+     */
+    public function update_shipping_history(Request $request){
+        if(!empty(env('CRON_TOKEN')) && $request->token !== env('CRON_TOKEN')){
+            return response()->json(['status'=>'error','message'=>'Unauthorized'], 403);
+        }
+
+        @set_time_limit(0);
+
+        $result = ['status'=>'success','checked'=>0,'rows_added'=>0,'delivered'=>0,'no_tracking_data'=>[],'errors'=>[]];
+
+        $limit = (int) env('SHIP_TRACK_LIMIT', 200);
+        $days  = (int) env('SHIP_TRACK_DAYS', 90);
+
+        try{
+            $orders = Order::where('is_delete','no')
+                ->whereNotNull('waybill')->where('waybill','!=','')
+                ->where('order_status','not like','%cancel%')
+                ->where('order_status','!=','Delivered')
+                ->where('created_at','>=',date('Y-m-d H:i:s', strtotime('-'.$days.' days')))
+                ->whereNotExists(function($q){
+                    $q->select(\DB::raw(1))->from('order_shipping_history')
+                      ->whereColumn('order_shipping_history.order_id','orders.id')
+                      ->whereIn('order_shipping_history.status',['Delivered','RTO Delivered']);
+                })
+                ->orderby('id','desc')
+                ->take($limit)
+                ->get(['id','waybill']);
+
+            $delhivery = new \App\Services\DelhiveryService();
+
+            // Delhivery allows max 50 waybills in one request
+            foreach($orders->chunk(50) as $batch){
+                try{
+                    $waybills  = $batch->map(function($o){ return trim($o->waybill); })->implode(',');
+                    $tracking  = $delhivery->trackOrder($waybills);
+                    $shipments = isset($tracking['ShipmentData']) ? $tracking['ShipmentData'] : [];
+
+                    $byAwb = [];
+                    foreach($shipments as $shipmentData){
+                        if(!empty($shipmentData['Shipment']['AWB'])){
+                            $byAwb[trim($shipmentData['Shipment']['AWB'])] = $shipmentData['Shipment'];
+                        }
+                    }
+
+                    foreach($batch as $order){
+                        $result['checked']++;
+                        $ship = isset($byAwb[trim($order->waybill)]) ? $byAwb[trim($order->waybill)] : null;
+                        if(empty($ship)){
+                            $result['no_tracking_data'][] = $order->id;
+                            continue;
+                        }
+
+                        $parsed = $this->parseDelhiveryHistory($ship);
+                        $rows   = $parsed['rows'];
+                        $edd    = $parsed['edd'];
+                        if(empty($rows)){
+                            $result['no_tracking_data'][] = $order->id;
+                            continue;
+                        }
+
+                        foreach($rows as $row){
+                            $row['order_id']   = $order->id;
+                            $row['awb_number'] = trim($order->waybill);
+                            $row['edd']        = $edd;
+                            $row['created_at'] = date('Y-m-d H:i:s');
+                            $row['updated_at'] = date('Y-m-d H:i:s');
+                            // existing statuses are never changed (unique order_id + status)
+                            if(\DB::table('order_shipping_history')->insertOrIgnore($row)){
+                                $result['rows_added']++;
+
+                                if($row['status'] === 'Delivered'){
+                                    $updated = Order::where('id',$order->id)->where('order_status','!=','Delivered')->update(['order_status'=>'Delivered']);
+                                    if($updated){
+                                        OrderHistory::create([
+                                            'order_status' => 'Delivered',
+                                            'comments'     => 'Order delivered (updated by cron)',
+                                            'order_id'     => $order->id,
+                                        ]);
+                                        $result['delivered']++;
+                                    }
+                                }
+                            }
+                        }
+
+                        // keep the latest EDD on all rows of this order
+                        if(!empty($edd)){
+                            \DB::table('order_shipping_history')->where('order_id',$order->id)
+                                ->where(function($q) use ($edd){ $q->whereNull('edd')->orWhere('edd','!=',$edd); })
+                                ->update(['edd'=>$edd]);
+                        }
+                    }
+                }catch(\Exception $e){
+                    // one failed batch must not stop the other batches
+                    $result['errors'][] = $e->getMessage();
+                    \Illuminate\Support\Facades\Log::error('Update shipping history cron batch error: '.$e->getMessage());
+                }
+            }
+        }catch(\Exception $e){
+            \Illuminate\Support\Facades\Log::error('Update shipping history cron error: '.$e->getMessage());
+            $result['status']  = 'error';
+            $result['message'] = $e->getMessage();
+        }
+
+        return response()->json($result);
+    }
+
+    // Convert one Delhivery shipment into history rows (first time of each status) + EDD
+    private function parseDelhiveryHistory($ship){
+        $edd = null;
+        foreach(['ExpectedDeliveryDate','PromisedDeliveryDate'] as $eddKey){
+            if(!empty($ship[$eddKey])){ $edd = date('Y-m-d', strtotime($ship[$eddKey])); break; }
+        }
+
+        $scans = [];
+        if(!empty($ship['Scans'])){
+            foreach($ship['Scans'] as $scan){
+                $detail = isset($scan['ScanDetail']) ? $scan['ScanDetail'] : $scan;
+                $time   = !empty($detail['ScanDateTime']) ? $detail['ScanDateTime'] : (isset($detail['StatusDateTime']) ? $detail['StatusDateTime'] : null);
+                if(empty($time)){ continue; }
+                $detail['_time'] = strtotime($time);
+                $scans[] = $detail;
+            }
+        }
+        usort($scans, function($a,$b){ return $a['_time'] <=> $b['_time']; });
+
+        $rows = [];
+        $rto  = false;
+        foreach($scans as $detail){
+            $scanText = isset($detail['Scan']) ? trim($detail['Scan']) : '';
+            $type     = isset($detail['ScanType']) ? strtoupper(trim($detail['ScanType'])) : '';
+            $i        = isset($detail['Instructions']) ? strtolower($detail['Instructions']) : '';
+            $s        = strtolower($scanText);
+
+            if($type == 'RT' || strpos($s,'rto') !== false || strpos($i,'rto') !== false || strpos($s,'return') !== false){
+                $rto = true;
+            }
+
+            if($s == 'delivered' || ($type == 'DL' && $s == '')){
+                $status = $rto ? 'RTO Delivered' : 'Delivered';
+            }elseif($rto){
+                $status = 'RTO';
+            }elseif($s == 'dispatched' || strpos($s,'out for delivery') !== false || strpos($i,'out for delivery') !== false){
+                $status = 'Out for Delivery';
+            }elseif((strpos($s,'picked') !== false && strpos($s,'not picked') === false) || strpos($i,'picked up') !== false){
+                $status = 'Picked Up';
+            }elseif($s == 'manifested' || strpos($s,'pickup') !== false || strpos($s,'not picked') !== false || $type == 'PP'){
+                $status = 'AWB Registered';
+            }elseif($s == 'pending' || strpos($s,'attempt') !== false){
+                $status = 'Delivery Attempted';
+            }elseif(strpos($s,'cancel') !== false){
+                $status = 'Cancelled';
+            }elseif(strpos($s,'transit') !== false || strpos($s,'reached') !== false || strpos($s,'received') !== false || $type == 'UD'){
+                $status = 'In Transit';
+            }else{
+                $status = substr(ucwords($scanText),0,30);
+                if($status == ''){ continue; }
+            }
+
+            if(!isset($rows[$status])){
+                $rows[$status] = [
+                    'status'      => $status,
+                    'raw_status'  => substr($scanText,0,100),
+                    'status_time' => date('Y-m-d H:i:s',$detail['_time']),
+                ];
+            }
+        }
+
+        return ['rows'=>array_values($rows),'edd'=>$edd];
+    }
+
 }

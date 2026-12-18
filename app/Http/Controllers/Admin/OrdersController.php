@@ -257,6 +257,17 @@ class OrdersController extends Controller
 							 
 					];
 					Order::where('id',$orderid)->update($update_shipping_details);
+					// Shipping history: AWB Registered
+					DB::table('order_shipping_history')->insertOrIgnore([
+						'order_id'    => $orderid,
+						'awb_number'  => $waybill,
+						'status'      => 'AWB Registered',
+						'raw_status'  => 'Manifested',
+						'status_time' => date('Y-m-d H:i:s'),
+						'edd'         => null,
+						'created_at'  => date('Y-m-d H:i:s'),
+						'updated_at'  => date('Y-m-d H:i:s'),
+					]);
 				}else{
 					return response()->json(['status'=>false,'message'=>'<center>Something went to wrong in One Delhivery. Please trh again.</center>']);
 				} 
@@ -522,4 +533,217 @@ class OrdersController extends Controller
 			
 			
 		 }
-    }
+    
+
+
+	/*
+	 * Save Delhivery tracking history of orders in `order_shipping_history`.
+	 * /admin/update-shipping-history          -> next 50 old orders (with waybill) that are not delivered yet
+	 * /admin/update-shipping-history?last_id=X -> continue from the next_last_id of the previous run
+	 * /admin/update-shipping-history/{id}      -> one order (orders.id)
+	 * Optional: &limit=1..50 (Delhivery allows max 50 waybills per request)
+	 */
+	public function updateShippingHistory(Request $request, $id = null){
+		$limit = (int)$request->get('limit', 50);
+		if($limit < 1 || $limit > 50){ $limit = 50; }
+
+		$query = Order::where('is_delete','no')->whereNotNull('waybill')->where('waybill','!=','');
+		if(!empty($id)){
+			$query->where('id',$id);
+		}else{
+			// skip orders whose history is already complete
+			$query->whereNotExists(function($q){
+				$q->select(DB::raw(1))->from('order_shipping_history')
+					->whereColumn('order_shipping_history.order_id','orders.id')
+					->whereIn('order_shipping_history.status',['Delivered','RTO Delivered']);
+			});
+			if($request->filled('last_id')){
+				$query->where('id','<',(int)$request->get('last_id'));
+			}
+		}
+		$orders = $query->orderby('id','desc')->take($limit)->get(['id','waybill']);
+
+		if($orders->isEmpty()){
+			return response()->json(['status'=>true,'message'=>'No orders left to update','orders'=>0]);
+		}
+
+		$waybills = $orders->map(function($o){ return trim($o->waybill); })->implode(',');
+		try{
+			$delhivery = new \App\Services\DelhiveryService();
+			$tracking  = $delhivery->trackOrder($waybills);
+		}catch(\Exception $e){
+			return response()->json(['status'=>false,'message'=>'Delhivery error: '.$e->getMessage()]);
+		}
+
+		$shipments  = isset($tracking['ShipmentData']) ? $tracking['ShipmentData'] : [];
+		$inserted   = 0;
+		$notFound   = [];
+		$found      = [];
+
+		foreach($shipments as $shipmentData){
+			$ship = isset($shipmentData['Shipment']) ? $shipmentData['Shipment'] : null;
+			if(empty($ship) || empty($ship['AWB'])){ continue; }
+			$awb   = trim($ship['AWB']);
+			$order = $orders->first(function($o) use ($awb){ return trim($o->waybill) == $awb; });
+			if(!$order){ continue; }
+			$found[] = $order->id;
+
+			$edd = null;
+			foreach(['ExpectedDeliveryDate','PromisedDeliveryDate'] as $eddKey){
+				if(!empty($ship[$eddKey])){ $edd = date('Y-m-d', strtotime($ship[$eddKey])); break; }
+			}
+
+			// collect scans, oldest first
+			$scans = [];
+			if(!empty($ship['Scans'])){
+				foreach($ship['Scans'] as $scan){
+					$detail = isset($scan['ScanDetail']) ? $scan['ScanDetail'] : $scan;
+					$time   = !empty($detail['ScanDateTime']) ? $detail['ScanDateTime'] : (isset($detail['StatusDateTime']) ? $detail['StatusDateTime'] : null);
+					if(empty($time)){ continue; }
+					$detail['_time'] = strtotime($time);
+					$scans[] = $detail;
+				}
+			}
+			usort($scans, function($a,$b){ return $a['_time'] <=> $b['_time']; });
+
+			// one row per status (first time that status was reported)
+			$rows = [];
+			$rto  = false;
+			foreach($scans as $detail){
+				$scanText = isset($detail['Scan']) ? trim($detail['Scan']) : '';
+				$type     = isset($detail['ScanType']) ? strtoupper(trim($detail['ScanType'])) : '';
+				$instr    = isset($detail['Instructions']) ? strtolower($detail['Instructions']) : '';
+				$s        = strtolower($scanText);
+				$i        = $instr;
+
+				if($type == 'RT' || strpos($s,'rto') !== false || strpos($i,'rto') !== false || strpos($s,'return') !== false){
+					$rto = true;
+				}
+
+				if($s == 'delivered' || ($type == 'DL' && $s == '')){
+					$status = $rto ? 'RTO Delivered' : 'Delivered';
+				}elseif($rto){
+					$status = 'RTO';
+				}elseif($s == 'dispatched' || strpos($s,'out for delivery') !== false || strpos($i,'out for delivery') !== false){
+					$status = 'Out for Delivery';
+				}elseif(strpos($s,'picked') !== false && strpos($s,'not picked') === false || strpos($i,'picked up') !== false){
+					$status = 'Picked Up';
+				}elseif($s == 'manifested' || strpos($s,'pickup') !== false || strpos($s,'not picked') !== false || $type == 'PP'){
+					$status = 'AWB Registered';
+				}elseif($s == 'pending' || strpos($s,'attempt') !== false){
+					$status = 'Delivery Attempted';
+				}elseif(strpos($s,'cancel') !== false){
+					$status = 'Cancelled';
+				}elseif(strpos($s,'transit') !== false || strpos($s,'reached') !== false || strpos($s,'received') !== false || $type == 'UD'){
+					$status = 'In Transit';
+				}else{
+					$status = substr(ucwords($scanText),0,30);
+					if($status == ''){ continue; }
+				}
+
+				if(!isset($rows[$status])){
+					$rows[$status] = [
+						'order_id'    => $order->id,
+						'awb_number'  => $awb,
+						'status'      => $status,
+						'raw_status'  => substr($scanText,0,100),
+						'status_time' => date('Y-m-d H:i:s',$detail['_time']),
+						'edd'         => $edd,
+					];
+				}
+			}
+
+			// save only statuses that are not saved yet (existing rows are never changed)
+			foreach($rows as $row){
+				$row['created_at'] = date('Y-m-d H:i:s');
+				$row['updated_at'] = date('Y-m-d H:i:s');
+				if(DB::table('order_shipping_history')->insertOrIgnore($row)){
+					$inserted++;
+				}
+			}
+			// keep the latest EDD on all rows of this order
+			if(!empty($edd) && !empty($rows)){
+				DB::table('order_shipping_history')->where('order_id',$order->id)->where(function($q) use ($edd){ $q->whereNull('edd')->orWhere('edd','!=',$edd); })->update(['edd'=>$edd]);
+			}
+		}
+
+		foreach($orders as $o){
+			if(!in_array($o->id,$found)){ $notFound[] = $o->id; }
+		}
+
+		return response()->json([
+			'status'       => true,
+			'orders'       => count($orders),
+			'inserted'     => $inserted,
+			'not_found'    => $notFound,
+			'next_last_id' => empty($id) ? $orders->last()->id : null,
+		]);
+	}
+
+
+	/*
+	 * Mark orders as Delivered when the shipping history already has a "Delivered" status
+	 * (orders stay "Shipped" in the admin even after the courier delivered them).
+	 * Order status = Delivered, and an order history entry is added with the delivery date & time from the courier.
+	 * /admin/update-delivered-orders          -> next 100 orders
+	 * /admin/update-delivered-orders?dry=1    -> only list the orders, change nothing
+	 * /admin/update-delivered-orders/{id}     -> one order (orders.id)
+	 * Run /admin/update-shipping-history first so the Delivered status is saved in order_shipping_history.
+	 */
+	public function updateDeliveredOrders(Request $request, $id = null){
+		$dry = $request->get('dry') == '1';
+
+		$query = Order::where('is_delete','no')
+			->where('order_status','!=','Delivered')
+			->where('order_status','not like','%cancel%')
+			->whereExists(function($q){
+				$q->select(DB::raw(1))->from('order_shipping_history')
+					->whereColumn('order_shipping_history.order_id','orders.id')
+					->where('order_shipping_history.status','Delivered');
+			});
+		if(!empty($id)){
+			$query->where('id',$id);
+		}
+		$orders = $query->orderby('id','asc')->take(100)->get(['id','order_status']);
+
+		$updated = [];
+		foreach($orders as $order){
+			$delivery = DB::table('order_shipping_history')->where('order_id',$order->id)->where('status','Delivered')->orderby('status_time','asc')->first();
+			if(empty($delivery)){ continue; }
+			$deliveredAt = !empty($delivery->status_time) ? $delivery->status_time : date('Y-m-d H:i:s');
+
+			if($dry){
+				$updated[] = ['order_id'=>$order->id,'old_status'=>$order->order_status,'delivered_at'=>$deliveredAt];
+				continue;
+			}
+
+			DB::beginTransaction();
+			try{
+				// only one process can change it (never adds the history twice)
+				$affected = Order::where('id',$order->id)->where('order_status','!=','Delivered')->update(['order_status'=>'Delivered']);
+				if($affected){
+					DB::table('order_histories')->insert([
+						'order_id'     => $order->id,
+						'order_status' => 'Delivered',
+						'comments'     => 'Order delivered on '.date('d M Y h:i A',strtotime($deliveredAt)).' (updated from courier tracking)',
+						'awb_number'   => $delivery->awb_number,
+						'created_at'   => $deliveredAt,
+						'updated_at'   => date('Y-m-d H:i:s'),
+					]);
+					$updated[] = ['order_id'=>$order->id,'old_status'=>$order->order_status,'delivered_at'=>$deliveredAt];
+				}
+				DB::commit();
+			}catch(\Exception $e){
+				DB::rollBack();
+				$updated[] = ['order_id'=>$order->id,'error'=>$e->getMessage()];
+			}
+		}
+
+		return response()->json([
+			'status'  => true,
+			'dry_run' => $dry,
+			'count'   => count($updated),
+			'orders'  => $updated,
+		]);
+	}
+}

@@ -145,6 +145,111 @@ class AdminController extends Controller
         return view('admin.admin_dashboard')->with(compact('title','getModules'));
     }
     
+	public function dashboard_insights(Request $request){
+		$from = $request->get('from_date');
+		$to   = $request->get('to_date');
+		$bad  = ['Cancelled','Abandoned','Cancelled by User','Payment Failure'];
+
+		// valid orders (optionally in date range)
+		$valid = function() use ($from,$to,$bad){
+			$q = DB::table('orders')->where('orders.is_delete','no')->whereNotIn('orders.order_status',$bad);
+			if(!empty($from)) $q->whereDate('orders.created_at','>=',$from);
+			if(!empty($to))   $q->whereDate('orders.created_at','<=',$to);
+			return $q;
+		};
+
+		// ---------- Shipments ----------
+		$sh = [];
+		$readyStatuses = ['Successful','COD Confirmed','Payment Captured'];
+		$readyBase = function() use ($readyStatuses){
+			return DB::table('orders')->where('is_delete','no')->whereIn('order_status',$readyStatuses)->where('created_at','>=',Carbon::now()->subDays(30))
+				->where(function($w){ $w->whereNull('waybill')->orWhere('waybill',''); });
+		};
+		$sh['ready'] = $readyBase()->count();
+		$sh['waiting'] = $readyBase()->where('created_at','<',Carbon::now()->subDays(2))->count();
+
+		// avg time to ship (hours, order placed -> first Shipped entry)
+		$shipRows = $valid()->join(DB::raw("(SELECT order_id, MIN(created_at) AS shipped_at FROM order_histories WHERE order_status='Shipped' GROUP BY order_id) oh"),'oh.order_id','=','orders.id')
+			->selectRaw('AVG(TIMESTAMPDIFF(MINUTE, orders.created_at, oh.shipped_at)) AS mins')->first();
+		$sh['avg_ship_hours'] = ($shipRows && $shipRows->mins !== null) ? round($shipRows->mins/60,1) : null;
+
+		// latest courier status per order
+		$latest = "(SELECT h.* FROM order_shipping_history h INNER JOIN (SELECT order_id, MAX(id) AS mid FROM order_shipping_history GROUP BY order_id) m ON m.mid=h.id) lh";
+		$st = $valid()->leftJoin(DB::raw($latest),'lh.order_id','=','orders.id')
+			->selectRaw("SUM(lh.status='Delivered') AS delivered, SUM(lh.status IN ('In Transit','Out for Delivery','Picked Up','AWB Registered','Delivery Attempted','RTO')) AS in_transit")
+			->first();
+		$sh['delivered'] = (int)($st->delivered ?? 0);
+		$sh['in_transit'] = (int)($st->in_transit ?? 0);
+		$sh['cancelled'] = DB::table('orders')->where('is_delete','no')->whereIn('order_status',['Cancelled','Cancelled by User'])
+			->when(!empty($from),function($q) use ($from){ $q->whereDate('created_at','>=',$from); })
+			->when(!empty($to),function($q) use ($to){ $q->whereDate('created_at','<=',$to); })->count();
+
+		// avg delivery days (picked up / AWB registered -> delivered) and on-time %
+		$dl = $valid()
+			->join('order_shipping_history as d',function($j){ $j->on('d.order_id','=','orders.id')->where('d.status','=','Delivered'); })
+			->leftJoin('order_shipping_history as p',function($j){ $j->on('p.order_id','=','orders.id')->where('p.status','=','Picked Up'); })
+			->leftJoin('order_shipping_history as a',function($j){ $j->on('a.order_id','=','orders.id')->where('a.status','=','AWB Registered'); })
+			->selectRaw("AVG(TIMESTAMPDIFF(HOUR, COALESCE(p.status_time,a.status_time), d.status_time))/24 AS days,
+				SUM(d.edd IS NOT NULL) AS with_edd, SUM(d.edd IS NOT NULL AND DATE(d.status_time) <= d.edd) AS on_time")->first();
+		$sh['avg_delivery_days'] = ($dl && $dl->days !== null) ? round($dl->days,1) : null;
+		$sh['on_time'] = ($dl && $dl->with_edd > 0) ? round($dl->on_time*100/$dl->with_edd) : null;
+
+		$sh['total_orders'] = (clone $valid())->count();
+
+		// ---------- Top customers ----------
+		$customers = $valid()->join('users','users.id','=','orders.user_id')
+			->selectRaw('users.id, users.name, users.email, COUNT(orders.id) AS orders_count, SUM(orders.grand_total) AS spent, MAX(orders.created_at) AS last_order')
+			->groupBy('users.id','users.name','users.email')->orderByDesc('spent')->limit(8)->get();
+
+		// ---------- Shopping carts ----------
+		$cq = function() use ($from,$to){
+			$q = DB::table('carts');
+			if(!empty($from)) $q->whereDate('carts.created_at','>=',$from);
+			if(!empty($to))   $q->whereDate('carts.created_at','<=',$to);
+			return $q;
+		};
+		$cart = [];
+		$cart['abandoned'] = $cq()->selectRaw("COUNT(DISTINCT IF(user_id IS NULL OR user_id=0, session_id, CONCAT('u',user_id))) AS c")->value('c');
+		$cart['registered'] = $cq()->whereNotNull('user_id')->where('user_id','>',0)->distinct()->count('user_id');
+		$cart['guests'] = $cq()->where(function($w){ $w->whereNull('user_id')->orWhere('user_id',0); })->distinct()->count('session_id');
+		$cart['live'] = DB::table('carts')->where('updated_at','>=',Carbon::now()->subDay())
+			->selectRaw("COUNT(DISTINCT IF(user_id IS NULL OR user_id=0, session_id, CONCAT('u',user_id))) AS c")->value('c');
+		$cart['value'] = (float)$cq()->join('products','products.id','=','carts.product_id')
+			->leftJoin('product_attributes',function($j){ $j->on('product_attributes.product_id','=','carts.product_id')->on('product_attributes.size','=','carts.size'); })
+			->selectRaw('SUM(carts.qty * COALESCE(product_attributes.price, products.final_price)) AS v')->value('v');
+		$cart['avg'] = $cart['abandoned'] > 0 ? round($cart['value']/$cart['abandoned']) : 0;
+		$cart['top'] = $cq()->join('products','products.id','=','carts.product_id')
+			->selectRaw('products.id AS pid, products.product_name, products.product_code, products.seo_url, SUM(carts.qty) AS qty, COUNT(DISTINCT carts.id) AS adds')
+			->groupBy('products.id','products.product_name','products.product_code','products.seo_url')->orderByDesc('adds')->limit(10)->get();
+
+		// ---------- Most wishlisted (all time) ----------
+		$wish = DB::table('wishlists')->join('products','products.id','=','wishlists.product_id')
+			->selectRaw('products.id AS pid, products.product_name, products.product_code, products.seo_url, COUNT(*) AS total')
+			->groupBy('products.id','products.product_name','products.product_code','products.seo_url')
+			->orderByDesc('total')->limit(10)->get();
+		$wish_saved = DB::table('wishlists')->count();
+		$wish_new = DB::table('wishlists')
+			->when(!empty($from),function($q) use ($from){ $q->whereDate('created_at','>=',$from); })
+			->when(!empty($to),function($q) use ($to){ $q->whereDate('created_at','<=',$to); })->count();
+
+		// ---------- Where orders go ----------
+		$geo = function($col) use ($valid){
+			return $valid()->join('order_addresses','order_addresses.order_id','=','orders.id')
+				->where("order_addresses.$col",'!=','')
+				->selectRaw("order_addresses.$col AS name, COUNT(orders.id) AS total, SUM(orders.grand_total) AS revenue")
+				->groupBy("order_addresses.$col")->orderByDesc('revenue')->limit(10)->get();
+		};
+		$states = $geo('shipping_state');
+		$cities = $geo('shipping_city');
+		$geo_counts = $valid()->join('order_addresses','order_addresses.order_id','=','orders.id')
+			->selectRaw("COUNT(DISTINCT NULLIF(order_addresses.shipping_state,'')) AS s, COUNT(DISTINCT NULLIF(order_addresses.shipping_city,'')) AS c, COUNT(DISTINCT NULLIF(order_addresses.shipping_postcode,'')) AS p")->first();
+		$period = (!empty($from) || !empty($to))
+			? (!empty($from) ? Carbon::parse($from)->format('d M') : 'Start').' - '.(!empty($to) ? Carbon::parse($to)->format('d M Y') : 'Today')
+			: 'All time';
+
+		return view('admin.dashboard-reports.insights')->with(compact('sh','customers','cart','wish','wish_saved','wish_new','states','cities','geo_counts','period'));
+	}
+
 	 public function dashboard_reports(Request $request){
 		 $form_data = $request->all(); 
 		

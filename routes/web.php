@@ -69,6 +69,7 @@ Route::prefix('/admin')->group(function(){
 		Route::match(['get', 'post'], '/testfun', [AdminController::class, 'testfun']);
 		Route::match(['get', 'post'], '/dashboard', [AdminController::class, 'dashboard']);
 		Route::match(['get', 'post'],'/dashboard-reports', [AdminController::class, 'dashboard_reports']);
+		Route::get('/dashboard-insights', [AdminController::class, 'dashboard_insights']);
 		Route::match(['get', 'post'], '/profile', [AdminController::class, 'profile']);
 		Route::match(['get', 'post'], '/settings', [AdminController::class, 'settings']);
 		Route::match(['get', 'post'], '/change-picture', [AdminController::class, 'changeAdminLogo']);
@@ -159,6 +160,8 @@ Route::prefix('/admin')->group(function(){
 		
 		Route::get('/order-details/{id}', [OrdersController::class, 'orderDetails']);  
 		Route::get('/track-order/{id}', [OrdersController::class, 'trackOrder']);  
+			Route::get('/update-shipping-history/{id?}', [OrdersController::class, 'updateShippingHistory']);
+			Route::get('/update-delivered-orders/{id?}', [OrdersController::class, 'updateDeliveredOrders']);
 		
 		
 		Route::match(['get', 'post'], '/get_update_data', [ReturnController::class, 'get_update_data']);
@@ -315,6 +318,7 @@ Route::group([], function(){
 	Route::post('/product-quick-view',[ListingController::class, 'product_quick_view'])->name('product_quick_view');
 	Route::get('/feed/{type}',[CronJobController::class, 'feed']);
 	Route::get('/check-payment-status',[CronJobController::class, 'checkPaymentStatus']);
+	Route::get('/cron/update-shipping-history',[CronJobController::class, 'update_shipping_history']);
 	Route::get('/track-your-order',[CustomerController::class, 'trackOrderPage']);
 	Route::post('/track-your-order/check',[CustomerController::class, 'trackOrderCheck']);
 	Route::post('delhivery/webhook',[DelhiveryWebhookController::class, 'handle']);
