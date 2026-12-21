@@ -43,6 +43,7 @@ use App\WebSetting;
 use App\FaqPageContent;
 use App\Order;
 use App\Cron;
+use App\AdminLog;
 use sngrl\SphinxSearch\SphinxSearch;
 class AdminController extends Controller
 {
@@ -52,6 +53,7 @@ class AdminController extends Controller
         	if($request->ajax()){
                 $data = $request->input();
                 if(DB::table($data['table'])->where('id', $data['id'])->update(['status' => $data['status'] ]) ){
+                    AdminLog::record('status_change',$data['table'],'Status of '.$data['table'].' #'.$data['id'].' changed to '.$data['status'],$data['id']);
                     echo "1";die;
                 } else {
                     echo "0";die; 
@@ -79,10 +81,11 @@ class AdminController extends Controller
             $this->validate($request, $rules, $customMessages);
     		if(Auth::guard('admin')->attempt($request->only('email','password'))) {
     			if(Auth::guard('admin')->user()->status ==0){
+    				AdminLog::record('login_failed','auth','Login blocked - account deactivated ('.$request->input('email').')',null,Auth::guard('admin')->user()->id,Auth::guard('admin')->user()->name);
     				Auth::guard('admin')->logout();
 		    		return redirect()->back()->with('flash_message_error','Account deactivated');
     			}else{
-					
+					AdminLog::record('login','auth','Admin logged in');
 					
 					if(isset($data['stock_id']) && !empty($data['stock_id'])){
 					   return redirect()->route('add_edit_product', [$data['stock_id']])->with('flash_message_success','Logged in successfully');
@@ -92,6 +95,7 @@ class AdminController extends Controller
 					
     			}
 		    }else{
+		    	AdminLog::record('login_failed','auth','Invalid login attempt ('.$request->input('email').')',null,null,$request->input('email'));
 		    	return redirect()->back()->with('flash_message_error','Invalid email or password');
 		    }
     	}
@@ -698,6 +702,7 @@ class AdminController extends Controller
     }
 
     public function logout(){
+        AdminLog::record('logout','auth','Admin logged out');
         Auth::guard('admin')->logout();
         return redirect()->action('App\Http\Controllers\Admin\AdminController@login')->with('flash_message_success', 'Logged out successfully.');
        
@@ -718,6 +723,7 @@ class AdminController extends Controller
                 'name'=>$data['name'],
                 'email'=>$data['email'],
                 'mobile'=>$data['mobile']]); 
+            AdminLog::record('profile_update','admin','Admin profile updated');
             return redirect()->back()->with('flash_message_success','Profile has been updated successfully');
         } else{
             $admindata = DB::table('admins')->where('id', Auth::guard('admin')->user()->id)->first();
@@ -743,6 +749,7 @@ class AdminController extends Controller
 	                ->where('id', Auth::guard('admin')->user()->id)
 	                ->update(['image' => $NewImageName.".".$ext]);
 	                if(!empty($image)){
+	                   AdminLog::record('profile_image','admin','Profile image changed');
 	                   return redirect()->action('App\Http\Controllers\Admin\AdminController@profile')->with('flash_message_success', 'Image has been uploaded successfully');         
 	                } else {
 	                   return redirect('admin/settings/#tab_1_2')->with('flash_message_error', 'You have not Select any image'); 
@@ -764,6 +771,7 @@ class AdminController extends Controller
                             DB::table('admins')
                             ->where('id', Auth::guard('admin')->user()->id)
                             ->update(['password' => bcrypt($data['new_password'])]);  
+                        AdminLog::record('password_change','admin','Admin password changed');
                         return redirect('admin/settings/')->with('flash_message_success', 'Password has been updated successfully');   
                     }else{
                         return redirect('admin/settings/#tab_1_3')->with('flash_message_error', 'New password and Retype password not match'); 
@@ -861,6 +869,7 @@ class AdminController extends Controller
             }
             $admin->type="subadmin";
             $admin->save();
+            AdminLog::record(empty($admindata) ? 'create' : 'update','subadmins','Subadmin '.(empty($admindata) ? 'added' : 'updated').': '.$admin->name,$admin->id);
             return redirect()->action('App\Http\Controllers\Admin\AdminController@subadmins')->with('flash_message_success',$message);
         }
         return view('admin.subadmins.add-edit-subadmin')->with(compact('title','admindata'));
@@ -908,6 +917,7 @@ class AdminController extends Controller
                 }
                 $adminrole->save();
             }
+            AdminLog::record('update','subadmin_roles','Subadmin roles updated for admin #'.$id,$id);
             return redirect()->back()->with('flash_message_success','Subadmins Roles Updated Successfully!');
         }
         $title = "Update SubAdmin Role";
@@ -1201,6 +1211,7 @@ class AdminController extends Controller
             $store->longitude = $data['longitude'];
             $store->status = 1;
             $store->save();
+            AdminLog::record($storeid=="" ? 'create' : 'update','stores','Store '.($storeid=="" ? 'added' : 'updated').': '.$store->store_name,$store->id);
             return redirect()->action('App\Http\Controllers\Admin\AdminController@stores')->with('flash_message_success',$mesage);
         }
         $states = State::with('cities')->get()->toArray();
@@ -1260,6 +1271,7 @@ class AdminController extends Controller
         if($request->isMethod('post')){
             $data = $request->all(); 
             WebSetting::where('id',$id)->update(['description'=>$data['description']]);
+            AdminLog::record('update','web_settings','Web setting #'.$id.' updated',$id);
             return redirect()->back()->with('flash_message_success','Record updated successfully');
         }
         $details = DB::table('web_settings')->where('id',$id)->first();
@@ -1459,6 +1471,7 @@ class AdminController extends Controller
             $cms->description = $data['editor1'];
             $cms->status = 1;
             $cms->save();
+            AdminLog::record($storeid=="" ? 'create' : 'update','cms_pages','CMS page '.($storeid=="" ? 'added' : 'updated').': '.$cms->title,$cms->id);
             return redirect()->action('App\Http\Controllers\Admin\AdminController@cms')->with('flash_message_success',$mesage);
         } 
         //echo "<pre>"; print_r($cmsdata); exit;
@@ -1562,12 +1575,14 @@ class AdminController extends Controller
             $cms->contents = base64_encode($data['contents']);
             $cms->position = $data['position'];
             $cms->save();
+            AdminLog::record($storeid=="" ? 'create' : 'update','faq_page_contents','FAQ '.($storeid=="" ? 'added' : 'updated').': '.$cms->topic,$cms->id);
             return redirect()->action('App\Http\Controllers\Admin\AdminController@faqPage')->with('flash_message_success',$mesage);
         } 
 		return view('admin.cms.faqpage.addedit')->with(compact('title','cms')); 
 	 }
     public function faqpage_delete($id){
 		 FaqPageContent::where('id', $id)->delete();
+		 AdminLog::record('delete','faq_page_contents','FAQ #'.$id.' deleted',$id);
 		 $mesage="Faq Page content has been deleted successfully";
 		 return redirect()->action('App\Http\Controllers\Admin\AdminController@faqPage')->with('flash_message_success',$mesage);
 	}
@@ -1655,6 +1670,7 @@ class AdminController extends Controller
             }
             $familys->product_color = $this->slugify($data['product_color']);
             $familys->save();
+            AdminLog::record($familyid=="" ? 'create' : 'update','colorfamilies','Color family '.($familyid=="" ? 'added' : 'updated').': '.$familys->product_color,$familys->id);
             return redirect()->action('App\Http\Controllers\Admin\AdminController@colorfamilies')->with('flash_message_success',$mesage);
         } 
         return view('admin.master.add-edit-colorfamily')->with(compact('family','title'));        
@@ -1663,12 +1679,14 @@ class AdminController extends Controller
 	
     public function deleteColorfamily($familyid){
             $family = Productcolor::where('id', $familyid)->delete();
+            AdminLog::record('delete','colorfamilies','Color family #'.$familyid.' deleted',$familyid);
             $mesage="Color Families has been deleted successfully";
             return redirect()->action('App\Http\Controllers\Admin\AdminController@colorfamilies')->with('flash_message_success',$mesage);
     }	
     
     public function deleteSubscribers($id){
             $querys = DB::table('subscribers')->where('id',$id)->delete();
+            AdminLog::record('delete','subscribers','Subscriber #'.$id.' deleted',$id);
             $mesage="Subscribers has been deleted successfully";
             return redirect()->action('App\Http\Controllers\Admin\AdminController@subscribers')->with('flash_message_success',$mesage);
     }
@@ -1740,6 +1758,7 @@ class AdminController extends Controller
             $data = $request->all();
             $necks->neck_name = $data['neck_name'];
             $necks->save();
+            AdminLog::record($neckid=="" ? 'create' : 'update','necks','Neck '.($neckid=="" ? 'added' : 'updated').': '.$necks->neck_name,$necks->id);
             return redirect()->action('App\Http\Controllers\Admin\AdminController@neck')->with('flash_message_success',$mesage);
         } 
         //echo "<pre>"; print_r($cmsdata); exit;
@@ -1749,6 +1768,7 @@ class AdminController extends Controller
 
     public function deleteNeck($id){
             $family = Neck::where('id', $id)->delete();
+            AdminLog::record('delete','necks','Neck #'.$id.' deleted',$id);
             $mesage="Neck has been deleted successfully";
             return redirect()->action('App\Http\Controllers\Admin\AdminController@neck')->with('flash_message_success',$mesage);
     }
@@ -1819,6 +1839,7 @@ class AdminController extends Controller
             $data = $request->all();
             $sleeves->sleeve_name = $data['sleeve_name'];
             $sleeves->save();
+            AdminLog::record($sleeveid=="" ? 'create' : 'update','sleeves','Sleeve '.($sleeveid=="" ? 'added' : 'updated').': '.$sleeves->sleeve_name,$sleeves->id);
             return redirect()->action('App\Http\Controllers\Admin\AdminController@sleeve')->with('flash_message_success',$mesage);
         } 
         //echo "<pre>"; print_r($cmsdata); exit;
@@ -1827,6 +1848,7 @@ class AdminController extends Controller
     }	
     public function deleteSleeve($id){
             $family = Sleeve::where('id', $id)->delete();
+            AdminLog::record('delete','sleeves','Sleeve #'.$id.' deleted',$id);
             $mesage="Sleeve has been deleted successfully";
             return redirect()->action('App\Http\Controllers\Admin\AdminController@sleeve')->with('flash_message_success',$mesage);
     }	
@@ -1901,6 +1923,7 @@ class AdminController extends Controller
             $data = $request->all();
             $fabrics->fabric_name = $data['fabric_name'];
             $fabrics->save();
+            AdminLog::record($fabricid=="" ? 'create' : 'update','fabrics','Fabric '.($fabricid=="" ? 'added' : 'updated').': '.$fabrics->fabric_name,$fabrics->id);
             return redirect()->action('App\Http\Controllers\Admin\AdminController@fabric')->with('flash_message_success',$mesage);
         } 
         //echo "<pre>"; print_r($cmsdata); exit;
@@ -1977,6 +2000,7 @@ class AdminController extends Controller
             $data = $request->all();
             $patterns->pattern_name = $data['pattern_name'];
             $patterns->save();
+            AdminLog::record($patternid=="" ? 'create' : 'update','patterns','Pattern '.($patternid=="" ? 'added' : 'updated').': '.$patterns->pattern_name,$patterns->id);
             return redirect()->action('App\Http\Controllers\Admin\AdminController@pattern')->with('flash_message_success',$mesage);
         } 
         //echo "<pre>"; print_r($cmsdata); exit;
@@ -1996,6 +2020,7 @@ class AdminController extends Controller
             $data = $request->all();
             $header_texts->name = $data['name'];
             $header_texts->save();
+            AdminLog::record('update','header_text','Header text updated',1);
             return redirect()->action('App\Http\Controllers\Admin\AdminController@headertext')->with('flash_message_success',$mesage);
         } 
         return view('admin.master.add-edit-headertext')->with(compact('header_text','title'));        
@@ -2006,11 +2031,13 @@ class AdminController extends Controller
     
     public function deletePattern($id){
             $family = Pattern::where('id', $id)->delete();
+            AdminLog::record('delete','patterns','Pattern #'.$id.' deleted',$id);
             $mesage="Pattern has been deleted successfully";
             return redirect()->action('App\Http\Controllers\Admin\AdminController@pattern')->with('flash_message_success',$mesage);
     }
     public function deleteFabric($id){
             $family = Fabric::where('id', $id)->delete();
+            AdminLog::record('delete','fabrics','Fabric #'.$id.' deleted',$id);
             $mesage="Fabric has been deleted successfully";
             return redirect()->action('App\Http\Controllers\Admin\AdminController@fabric')->with('flash_message_success',$mesage);
     }
