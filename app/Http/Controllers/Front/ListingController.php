@@ -1099,8 +1099,8 @@ class ListingController extends Controller
                 $cart->delete();
                 $cartitems = Cart::cartitems();
                 
-                $user  = User::where('id',Auth()->user()->id)->first();
-				$availablePoints = $user->loyalty_points;
+                $availablePoints = 0;
+				if(Auth::check()){ $user = User::where('id',Auth::user()->id)->first(); $availablePoints = $user->loyalty_points; }
 				return response()->json([
                     'status'=>true,
                     'message' =>'Cart item has been deleted successfully',
@@ -1110,8 +1110,8 @@ class ListingController extends Controller
             }else{
                 $cartitems = Cart::cartitems();
                 
-                $user  = User::where('id',Auth()->user()->id)->first();
-				$availablePoints = $user->loyalty_points;
+                $availablePoints = 0;
+				if(Auth::check()){ $user = User::where('id',Auth::user()->id)->first(); $availablePoints = $user->loyalty_points; }
 				return response()->json([
                     'status'=>false,
                     'message' =>'Cart item already deleted',

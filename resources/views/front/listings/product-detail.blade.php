@@ -42,6 +42,13 @@ label.size_disabled:not(.active) {
 label.size_disabled:not(.active) span {
     color: #a3a09b;
 }
+/* Sticky bar: keep Buy Now clear of the floating WhatsApp button */
+#stickyDetailBar .sticky-detail-wrap {
+    padding-right: 85px;
+}
+@media (max-width: 767px) {
+    #stickyDetailBar .sticky-detail-wrap { padding-right: 0; }
+}
 </style>
 <main class="inner-page">
 
@@ -243,7 +250,7 @@ label.size_disabled:not(.active) span {
                                             <span>{{ $attribute }}</span>
                                         </label>
                                     @endforeach
-                                    <input type="hidden" id="listing-product_size" value="{{ $size_array[0] }}">
+                                    <input type="hidden" id="listing-product_size" value="{{ $size_array[$checked_size_key] ?? ($size_array[0] ?? '') }}">
                                 </div>
 
                                 <div class="size-stock-status {{ ($first_available_stock !== null && $first_available_stock <= 2) ? 'low-stock' : '' }}" id="sizeStockStatus">
@@ -569,7 +576,7 @@ label.size_disabled:not(.active) span {
                         <h5>{{ $productdetails['product_name'] }}</h5>
                         <div class="sticky-meta">
                             <span class="price">{!! productPriceHtml($productdetails) !!}</span>
-                            <span class="selected-size-pill">Size: <strong id="stickySelectedSize">{{ $size_array[0] ?? '' }}</strong></span>
+                            <span class="selected-size-pill">Size: <strong id="stickySelectedSize">{{ $size_array[$checked_size_key] ?? ($size_array[0] ?? '') }}</strong></span>
                         </div>
                     </div>
                 </div>
@@ -596,6 +603,13 @@ label.size_disabled:not(.active) span {
 
 <script>
     $(document).ready(function() {
+
+        // Default size: sync hidden size field + sticky bar with the pre-selected (in-stock) size
+        var $defaultSize = $('input[name="size"]:checked');
+        if ($defaultSize.length) {
+            $('#listing-product_size').val($defaultSize.val());
+            $('#stickySelectedSize').text($defaultSize.val());
+        }
 
         // Gallery thumb click -> swap main image (new design's thumb list)
         $(document).on('click', '.gallery-thumbs .thumb', function() {
