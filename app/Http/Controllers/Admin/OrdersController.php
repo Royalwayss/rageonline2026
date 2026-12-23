@@ -149,7 +149,7 @@ class OrdersController extends Controller
                     formatAmt($order['grand_total']), 
                     $payment_method,
                     date('d M Y h:i:a',strtotime($order['created_at'])), 
-                    $order['order_status'],
+                    $this->orderStatusBadge($order['order_status']),
                     $actionValues
                 );
             }
@@ -161,6 +161,28 @@ class OrdersController extends Controller
         $title = "Orders";
         return View::make('admin.orders.orders')->with(compact('title','getorderstatus'));
     }
+	// Colored badge for each order status (orders list)
+	private function orderStatusBadge($status){
+		$key = strtolower(trim($status));
+		if($key == ''){ return ''; }
+		if(strpos($key,'cancelled by user') !== false){ $color = '#ea580c'; }
+		elseif(strpos($key,'cancel') !== false){ $color = '#dc2626'; }
+		elseif(strpos($key,'deliver') !== false){ $color = '#16a34a'; }
+		elseif(strpos($key,'ship') !== false){ $color = '#2563eb'; }
+		elseif(strpos($key,'cod') !== false){ $color = '#0d9488'; }
+		elseif(strpos($key,'captured') !== false){ $color = '#7c3aed'; }
+		elseif($key == 'successful' || strpos($key,'success') !== false || strpos($key,'paid') !== false){ $color = '#0ea5e9'; }
+		elseif(strpos($key,'abandon') !== false){ $color = '#ef4444'; }
+		elseif(strpos($key,'fail') !== false){ $color = '#be123c'; }
+		elseif(strpos($key,'return') !== false || strpos($key,'rto') !== false || strpos($key,'refund') !== false || strpos($key,'exchange') !== false){ $color = '#d97706'; }
+		elseif(strpos($key,'pending') !== false || strpos($key,'process') !== false || strpos($key,'hold') !== false){ $color = '#ca8a04'; }
+		else{
+			$palette = ['#4f46e5','#db2777','#0891b2','#65a30d','#9333ea','#c2410c'];
+			$color = $palette[abs(crc32($key)) % count($palette)];
+		}
+		return '<span style="display:inline-block;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:600;color:#fff;background:'.$color.';white-space:nowrap;">'.e($status).'</span>';
+	}
+
 	public function orderdelete(Request $request){
 		 $data = $request->all();
 		 Order::where('id',$data['id'])->update(['is_delete'=>'yes']);
